@@ -1,0 +1,60 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: flask_app
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/
+      - DB_NAME=appdb
+      - FLASK_ENV=production
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  mongo:
+    image: mongo:7.0
+    container_name: mongo_db
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=appdb
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    container_name: flask_tests
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/
+      - DB_NAME=testdb
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - app-network
+    profiles:
+      - testing
+
+volumes:
+  mongo_data:
+
+networks:
+  app-network:
+    driver: bridge
